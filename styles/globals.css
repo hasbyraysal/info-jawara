@@ -5,10 +5,13 @@
 
 :root {
   --red: #c8202f;
-  --dark: #171717;
-  --gray: #666;
-  --light: #f5f6f8;
+  --red-dark: #a71927;
+  --dark: #202124;
+  --gray: #687078;
+  --light: #f4f6f9;
   --white: #fff;
+  --border: #e5e8ed;
+  --shadow: 0 4px 18px #1720330b;
 }
 
 * {
@@ -36,22 +39,24 @@ a {
   text-decoration: none;
 }
 
+/* LOGIN */
+
 .admin-wrap {
   min-height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
   padding: 30px 16px;
-  background: linear-gradient(135deg, #171717, #3a1015);
+  background: linear-gradient(135deg, #f5f6f9, #fff0f1);
 }
 
 .admin-card {
   width: 100%;
   max-width: 430px;
   padding: 35px;
-  border-radius: 18px;
+  border-radius: 20px;
   background: white;
-  box-shadow: 0 15px 50px #0004;
+  box-shadow: 0 15px 50px #00000012;
 }
 
 .admin-card h1 {
@@ -70,6 +75,8 @@ a {
   font-size: 13px;
   font-weight: 700;
 }
+
+/* BRAND & LOGO */
 
 .brand {
   display: inline-flex;
@@ -91,6 +98,14 @@ a {
   color: #777;
 }
 
+.brand-logo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
 .brand-mark {
   width: 43px;
   height: 43px;
@@ -102,6 +117,8 @@ a {
   font-weight: 800;
 }
 
+/* FORM */
+
 label {
   display: block;
   margin: 18px 0 7px;
@@ -112,16 +129,19 @@ label {
 input, textarea, select {
   width: 100%;
   padding: 12px 14px;
-  border: 1px solid #ddd;
+  border: 1px solid #dfe2e7;
   border-radius: 9px;
   background: white;
   outline: none;
+  color: var(--dark);
 }
 
 input:focus, textarea:focus, select:focus {
   border-color: var(--red);
   box-shadow: 0 0 0 3px #c8202f18;
 }
+
+/* BUTTON */
 
 .primary {
   border: 0;
@@ -130,10 +150,11 @@ input:focus, textarea:focus, select:focus {
   background: var(--red);
   color: white;
   font-weight: 700;
+  transition: .2s;
 }
 
 .primary:hover {
-  background: #a71927;
+  background: var(--red-dark);
 }
 
 .full {
@@ -143,15 +164,22 @@ input:focus, textarea:focus, select:focus {
 
 .outline {
   padding: 10px 16px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: white;
   color: #333;
 }
 
+.outline:hover {
+  background: #f7f7f7;
+}
+
+/* DASHBOARD */
+
 .dashboard {
   min-height: 100vh;
   padding: 25px;
+  background: #f4f6f9;
 }
 
 .dash-head {
@@ -161,10 +189,11 @@ input:focus, textarea:focus, select:focus {
   gap: 15px;
   max-width: 1200px;
   margin: auto;
-  padding: 15px 20px;
+  padding: 16px 20px;
   background: white;
+  border: 1px solid var(--border);
   border-radius: 14px;
-  box-shadow: 0 3px 15px #0000000b;
+  box-shadow: var(--shadow);
 }
 
 .dash-grid {
@@ -180,7 +209,8 @@ input:focus, textarea:focus, select:focus {
   padding: 25px;
   border-radius: 15px;
   background: white;
-  box-shadow: 0 3px 15px #0000000b;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
 
 .section-head {
@@ -205,6 +235,8 @@ input:focus, textarea:focus, select:focus {
   color: var(--red);
 }
 
+/* EDITOR BERITA */
+
 .editor textarea {
   resize: vertical;
   min-height: 180px;
@@ -215,6 +247,37 @@ input:focus, textarea:focus, select:focus {
   gap: 10px;
   margin-top: 22px;
 }
+
+/* UPLOAD GAMBAR */
+
+.upload-area {
+  display: block;
+  width: 100%;
+  padding: 22px;
+  margin-top: 10px;
+  text-align: center;
+  border: 2px dashed #d5d9e0;
+  border-radius: 12px;
+  background: #fafbfc;
+  color: var(--gray);
+}
+
+.upload-area:hover {
+  border-color: var(--red);
+  background: #fff8f8;
+}
+
+.image-preview {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  margin-top: 12px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #f5f5f5;
+}
+
+/* DAFTAR BERITA */
 
 .admin-item {
   display: flex;
@@ -249,11 +312,13 @@ input:focus, textarea:focus, select:focus {
 
 .item-actions .delete {
   background: #ffe8e8;
-  color: #c8202f;
+  color: var(--red);
 }
 
+/* KETERANGAN */
+
 .error {
-  color: #c8202f !important;
+  color: var(--red) !important;
   font-size: 13px;
 }
 
@@ -262,9 +327,15 @@ input:focus, textarea:focus, select:focus {
   font-size: 14px;
 }
 
+/* RESPONSIVE */
+
 @media (max-width: 750px) {
   .dashboard {
     padding: 12px;
+  }
+
+  .dash-head {
+    padding: 13px;
   }
 
   .dash-grid {
@@ -277,5 +348,14 @@ input:focus, textarea:focus, select:focus {
 
   .admin-card {
     padding: 25px;
+  }
+
+  .admin-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .actions {
+    flex-wrap: wrap;
   }
 }
