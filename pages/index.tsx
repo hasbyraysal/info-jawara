@@ -1,28 +1,373 @@
- "use client";
+
+"use client";
+
 import Link from "next/link";
-import {useEffect,useState} from "react";
-import {useRouter} from "next/navigation";
-import {supabase,configured} from "@/lib/supabase";
-type Article={id:string;title:string;slug:string;category:string;status:string;published_at:string|null};
-const categories=["Jepara","Kudus","Pati","Demak","Nasional","Jawa Tengah","Peristiwa","Ekonomi","Pendidikan","Olahraga"];
-const slugify=(s:string)=>s.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,"");
-export default function Admin(){
- const router=useRouter(); const [session,setSession]=useState<any>(null); const [articles,setArticles]=useState<Article[]>([]);
- const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [error,setError]=useState(""); const [busy,setBusy]=useState(false);
- const [editing,setEditing]=useState<string|null>(null);
- const [title,setTitle]=useState(""); const [category,setCategory]=useState("Jepara"); const [excerpt,setExcerpt]=useState(""); const [content,setContent]=useState(""); const [image,setImage]=useState(""); const [source,setSource]=useState(""); const [sourceName,setSourceName]=useState(""); const [status,setStatus]=useState("draft");
- async function load(){const {data}=await supabase.from("articles").select("id,title,slug,category,status,published_at").order("created_at",{ascending:false});setArticles((data||[]) as Article[]);}
- useEffect(()=>{if(!configured)return;supabase.auth.getSession().then(({data})=>{setSession(data.session);if(data.session)load();});const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>{setSession(s);if(s)load();});return()=>subscription.unsubscribe();},[]);
- async function login(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");const {error}=await supabase.auth.signInWithPassword({email,password});if(error)setError(error.message);setBusy(false);}
- function reset(){setEditing(null);setTitle("");setCategory("Jepara");setExcerpt("");setContent("");setImage("");setSource("");setSourceName("");setStatus("draft");}
- async function save(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");const payload={title,slug:slugify(title),category,excerpt,content,image_url:image||null,source_url:source||null,source_name:sourceName||null,status,published_at:status==="published"?new Date().toISOString():null,updated_at:new Date().toISOString()};
- const result=editing?await supabase.from("articles").update(payload).eq("id",editing):await supabase.from("articles").insert(payload);
- if(result.error)setError(result.error.message);else{reset();load();}setBusy(false);}
- async function edit(a:Article){const {data}=await supabase.from("articles").select("*").eq("id",a.id).single();if(!data)return;setEditing(a.id);setTitle(data.title);setCategory(data.category);setExcerpt(data.excerpt||"");setContent(data.content||"");setImage(data.image_url||"");setSource(data.source_url||"");setSourceName(data.source_name||"");setStatus(data.status);}
- async function remove(id:string){if(!confirm("Hapus berita ini?"))return;const {error}=await supabase.from("articles").delete().eq("id",id);if(error)setError(error.message);else load();}
- if(!configured)return <main className="admin-wrap"><div className="admin-card"><h1>Konfigurasi belum selesai</h1><p>Isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY pada file .env.local. Ikuti README.</p><Link href="/">Kembali ke website</Link></div></main>;
- if(!session)return <main className="admin-wrap"><form className="admin-card login" onSubmit={login}><Link href="/" className="back">← Lihat website</Link><div className="brand"><span className="brand-mark">IJ</span><span>INFO <b>JAWARA</b><small>ADMINISTRATOR</small></span></div><h1>Masuk Dashboard</h1><p>Gunakan akun admin yang sudah dibuat di Supabase.</p><label>Email admin</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/><label>Password</label><input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/>{error&&<p className="error">{error}</p>}<button className="primary full" disabled={busy}>{busy?"Memproses…":"Masuk"}</button></form></main>;
- return <main className="dashboard"><header className="dash-head"><Link href="/" className="brand"><span className="brand-mark">IJ</span><span>INFO <b>JAWARA</b><small>DASHBOARD REDAKSI</small></span></Link><button className="outline" onClick={async()=>{await supabase.auth.signOut();router.refresh();}}>Keluar</button></header>
- <div className="dash-grid"><section className="editor"><div className="section-head"><div><p className="eyebrow red">RUANG REDAKSI</p><h1>{editing?"Edit Berita":"Tulis Berita"}</h1></div></div><form onSubmit={save}><label>Judul berita</label><input value={title} onChange={e=>setTitle(e.target.value)} required placeholder="Masukkan judul berita"/><label>Kategori</label><select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select><label>Ringkasan / lead berita</label><textarea rows={3} value={excerpt} onChange={e=>setExcerpt(e.target.value)} placeholder="Ringkasan singkat berita"/><label>Isi berita</label><textarea rows={12} value={content} onChange={e=>setContent(e.target.value)} required placeholder="Tulis isi berita di sini. Pisahkan paragraf dengan baris baru."/><label>URL foto berita</label><input value={image} onChange={e=>setImage(e.target.value)} placeholder="https://..."/><label>Nama sumber</label><input value={sourceName} onChange={e=>setSourceName(e.target.value)} placeholder="Contoh: Humas Polres Jepara"/><label>URL sumber (opsional)</label><input value={source} onChange={e=>setSource(e.target.value)} placeholder="https://..."/><label>Status publikasi</label><select value={status} onChange={e=>setStatus(e.target.value)}><option value="draft">Simpan sebagai draft</option><option value="published">Terbitkan sekarang</option></select>{error&&<p className="error">{error}</p>}<div className="actions"><button className="primary" disabled={busy}>{busy?"Menyimpan…":editing?"Simpan Perubahan":"Simpan Berita"}</button>{editing&&<button type="button" className="outline" onClick={reset}>Batal edit</button>}</div></form></section>
- <aside className="article-list"><div className="section-head"><div><p className="eyebrow red">ARSIP</p><h2>Daftar Berita</h2></div><b>{articles.length}</b></div>{articles.map(a=><div className="admin-item" key={a.id}><div><b>{a.title}</b><small>{a.category} · {a.status==="published"?"Terbit":"Draft"}</small></div><div className="item-actions"><button onClick={()=>edit(a)}>Edit</button><button className="delete" onClick={()=>remove(a.id)}>Hapus</button></div></div>)}{!articles.length&&<p className="muted">Belum ada artikel.</p>}</aside></div></main>;
+import { useEffect, useState } from "react";
+
+const API_URL =
+  "https://script.google.com/macros/s/AKfycbxdmv6R6WrZQTmseSOKQAdAAWCfqrxoGq49QOayiTbFI9dR9ChGYwtNfxFNRmReLl81xw/exec";
+
+type Article = {
+  id: string;
+  title: string;
+  slug: string;
+  category: string;
+  status: string;
+  content: string;
+  image_url: string;
+  author: string;
+  published_at: string | null;
+};
+
+const categories = [
+  "Jepara", "Kudus", "Pati", "Demak", "Nasional",
+  "Jawa Tengah", "Peristiwa", "Ekonomi",
+  "Pendidikan", "Olahraga", "UMKM", "Rembang"
+];
+
+const slugify = (value: string) =>
+  value.toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+
+async function apiPost(data: Record<string, unknown>) {
+  const response = await fetch(API_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "text/plain;charset=utf-8"
+    },
+    body: JSON.stringify(data)
+  });
+
+  return response.json();
+}
+
+export default function Admin() {
+  const [token, setToken] = useState("");
+  const [ready, setReady] = useState(false);
+  const [articles, setArticles] = useState<Article[]>([]);
+
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const [editing, setEditing] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("Jepara");
+  const [content, setContent] = useState("");
+  const [image, setImage] = useState("");
+  const [author, setAuthor] = useState("Admin Info Jawara");
+  const [status, setStatus] = useState("draft");
+
+  useEffect(() => {
+    const saved = localStorage.getItem("jawara_admin_token");
+    if (saved) setToken(saved);
+    setReady(true);
+  }, []);
+
+  async function load() {
+    try {
+      const response = await fetch(API_URL, {
+        cache: "no-store"
+      });
+      const result = await response.json();
+
+      if (!result.success) {
+        throw new Error(result.message || "Gagal mengambil berita");
+      }
+
+      setArticles(result.articles || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memuat berita");
+    }
+  }
+
+  useEffect(() => {
+    if (token) load();
+  }, [token]);
+
+  async function login(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+
+    try {
+      const result = await apiPost({
+        action: "login",
+        password
+      });
+
+      if (!result.success) {
+        throw new Error(result.message || "Login gagal");
+      }
+
+      localStorage.setItem("jawara_admin_token", result.token);
+      setToken(result.token);
+      setPassword("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login gagal");
+    }
+
+    setBusy(false);
+  }
+
+  function reset() {
+    setEditing(null);
+    setTitle("");
+    setCategory("Jepara");
+    setContent("");
+    setImage("");
+    setAuthor("Admin Info Jawara");
+    setStatus("draft");
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+
+    try {
+      const article = {
+        title,
+        slug: slugify(title),
+        category,
+        content,
+        image_url: image,
+        author,
+        status
+      };
+
+      const result = await apiPost({
+        action: editing ? "update" : "create",
+        token,
+        id: editing,
+        article
+      });
+
+      if (!result.success) {
+        throw new Error(result.message || "Gagal menyimpan berita");
+      }
+
+      reset();
+      await load();
+      alert("Berita berhasil disimpan");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal menyimpan berita");
+    }
+
+    setBusy(false);
+  }
+
+  function edit(article: Article) {
+    setEditing(article.id);
+    setTitle(article.title || "");
+    setCategory(article.category || "Jepara");
+    setContent(article.content || "");
+    setImage(article.image_url || "");
+    setAuthor(article.author || "Admin Info Jawara");
+    setStatus(article.status || "draft");
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function remove(id: string) {
+    if (!confirm("Yakin ingin menghapus berita ini?")) return;
+
+    setBusy(true);
+    setError("");
+
+    try {
+      const result = await apiPost({
+        action: "delete",
+        token,
+        id
+      });
+
+      if (!result.success) {
+        throw new Error(result.message || "Gagal menghapus berita");
+      }
+
+      await load();
+      alert("Berita berhasil dihapus");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal menghapus berita");
+    }
+
+    setBusy(false);
+  }
+
+  function logout() {
+    localStorage.removeItem("jawara_admin_token");
+    setToken("");
+    setArticles([]);
+    reset();
+  }
+
+  if (!ready) return <main className="admin-wrap">Memuat...</main>;
+
+  if (!token) {
+    return (
+      <main className="admin-wrap">
+        <form className="admin-card login" onSubmit={login}>
+          <Link href="/" className="back">← Lihat website</Link>
+
+          <div className="brand">
+            <span className="brand-mark">IJ</span>
+            <span>INFO <b>JAWARA</b><small>ADMINISTRATOR</small></span>
+          </div>
+
+          <h1>Masuk Dashboard</h1>
+          <p>Masukkan password admin Info Jawara.</p>
+
+          <label>Password admin</label>
+          <input
+            type="password"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            required
+          />
+
+          {error && <p className="error">{error}</p>}
+
+          <button className="primary full" disabled={busy}>
+            {busy ? "Memproses..." : "Masuk"}
+          </button>
+        </form>
+      </main>
+    );
+  }
+
+  return (
+    <main className="dashboard">
+      <header className="dash-head">
+        <Link href="/" className="brand">
+          <span className="brand-mark">IJ</span>
+          <span>INFO <b>JAWARA</b><small>DASHBOARD REDAKSI</small></span>
+        </Link>
+
+        <button className="outline" onClick={logout}>Keluar</button>
+      </header>
+
+      <div className="dash-grid">
+        <section className="editor">
+          <div className="section-head">
+            <div>
+              <p className="eyebrow red">RUANG REDAKSI</p>
+              <h1>{editing ? "Edit Berita" : "Tulis Berita"}</h1>
+            </div>
+          </div>
+
+          <form onSubmit={save}>
+            <label>Judul berita</label>
+            <input
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+              required
+              placeholder="Masukkan judul berita"
+            />
+
+            <label>Kategori</label>
+            <select
+              value={category}
+              onChange={e => setCategory(e.target.value)}
+            >
+              {categories.map(item => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+
+            <label>Isi berita</label>
+            <textarea
+              rows={12}
+              value={content}
+              onChange={e => setContent(e.target.value)}
+              required
+              placeholder="Tulis isi berita di sini"
+            />
+
+            <label>URL foto berita</label>
+            <input
+              value={image}
+              onChange={e => setImage(e.target.value)}
+              placeholder="https://..."
+            />
+
+            <label>Nama penulis</label>
+            <input
+              value={author}
+              onChange={e => setAuthor(e.target.value)}
+            />
+
+            <label>Status publikasi</label>
+            <select
+              value={status}
+              onChange={e => setStatus(e.target.value)}
+            >
+              <option value="draft">Simpan sebagai draft</option>
+              <option value="published">Terbitkan sekarang</option>
+            </select>
+
+            {error && <p className="error">{error}</p>}
+
+            <div className="actions">
+              <button className="primary" disabled={busy}>
+                {busy
+                  ? "Menyimpan..."
+                  : editing
+                    ? "Simpan Perubahan"
+                    : "Simpan Berita"}
+              </button>
+
+              {editing && (
+                <button
+                  type="button"
+                  className="outline"
+                  onClick={reset}
+                >
+                  Batal edit
+                </button>
+              )}
+            </div>
+          </form>
+        </section>
+
+        <aside className="article-list">
+          <div className="section-head">
+            <div>
+              <p className="eyebrow red">ARSIP</p>
+              <h2>Daftar Berita Terbit</h2>
+            </div>
+            <b>{articles.length}</b>
+          </div>
+
+          {articles.map(article => (
+            <div className="admin-item" key={article.id}>
+              <div>
+                <b>{article.title}</b>
+                <small>
+                  {article.category} · Terbit
+                </small>
+              </div>
+
+              <div className="item-actions">
+                <button onClick={() => edit(article)}>Edit</button>
+                <button
+                  className="delete"
+                  onClick={() => remove(article.id)}
+                >
+                  Hapus
+                </button>
+              </div>
+            </div>
+          ))}
+
+          {!articles.length && (
+            <p className="muted">Belum ada berita terbit.</p>
+          )}
+        </aside>
+      </div>
+    </main>
+  );
 }
