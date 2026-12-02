@@ -1,6 +1,7 @@
 
 "use client";
 
+import "../styles/globals.css";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -205,7 +206,9 @@ export default function Admin() {
     reset();
   }
 
-  if (!ready) return <main className="admin-wrap">Memuat...</main>;
+  if (!ready) {
+    return <main className="admin-wrap">Memuat...</main>;
+  }
 
   if (!token) {
     return (
@@ -215,7 +218,10 @@ export default function Admin() {
 
           <div className="brand">
             <span className="brand-mark">IJ</span>
-            <span>INFO <b>JAWARA</b><small>ADMINISTRATOR</small></span>
+            <span>
+              INFO <b>JAWARA</b>
+              <small>ADMINISTRATOR</small>
+            </span>
           </div>
 
           <h1>Masuk Dashboard</h1>
@@ -244,10 +250,15 @@ export default function Admin() {
       <header className="dash-head">
         <Link href="/" className="brand">
           <span className="brand-mark">IJ</span>
-          <span>INFO <b>JAWARA</b><small>DASHBOARD REDAKSI</small></span>
+          <span>
+            INFO <b>JAWARA</b>
+            <small>DASHBOARD REDAKSI</small>
+          </span>
         </Link>
 
-        <button className="outline" onClick={logout}>Keluar</button>
+        <button className="outline" onClick={logout}>
+          Keluar
+        </button>
       </header>
 
       <div className="dash-grid">
