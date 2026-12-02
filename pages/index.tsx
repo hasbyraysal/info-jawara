@@ -1,7 +1,6 @@
 
 "use client";
 
-import "../styles/globals.css";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -21,13 +20,23 @@ type Article = {
 };
 
 const categories = [
-  "Jepara", "Kudus", "Pati", "Demak", "Nasional",
-  "Jawa Tengah", "Peristiwa", "Ekonomi",
-  "Pendidikan", "Olahraga", "UMKM", "Rembang"
+  "Jepara",
+  "Kudus",
+  "Pati",
+  "Demak",
+  "Nasional",
+  "Jawa Tengah",
+  "Peristiwa",
+  "Ekonomi",
+  "Pendidikan",
+  "Olahraga",
+  "UMKM",
+  "Rembang"
 ];
 
 const slugify = (value: string) =>
-  value.toLowerCase()
+  value
+    .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
@@ -73,6 +82,7 @@ export default function Admin() {
       const response = await fetch(API_URL, {
         cache: "no-store"
       });
+
       const result = await response.json();
 
       if (!result.success) {
@@ -81,7 +91,9 @@ export default function Admin() {
 
       setArticles(result.articles || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memuat berita");
+      setError(
+        err instanceof Error ? err.message : "Gagal memuat berita"
+      );
     }
   }
 
@@ -108,7 +120,9 @@ export default function Admin() {
       setToken(result.token);
       setPassword("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login gagal");
+      setError(
+        err instanceof Error ? err.message : "Login gagal"
+      );
     }
 
     setBusy(false);
@@ -155,7 +169,9 @@ export default function Admin() {
       await load();
       alert("Berita berhasil disimpan");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan berita");
+      setError(
+        err instanceof Error ? err.message : "Gagal menyimpan berita"
+      );
     }
 
     setBusy(false);
@@ -170,7 +186,10 @@ export default function Admin() {
     setAuthor(article.author || "Admin Info Jawara");
     setStatus(article.status || "draft");
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
   }
 
   async function remove(id: string) {
@@ -193,7 +212,9 @@ export default function Admin() {
       await load();
       alert("Berita berhasil dihapus");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menghapus berita");
+      setError(
+        err instanceof Error ? err.message : "Gagal menghapus berita"
+      );
     }
 
     setBusy(false);
@@ -214,7 +235,9 @@ export default function Admin() {
     return (
       <main className="admin-wrap">
         <form className="admin-card login" onSubmit={login}>
-          <Link href="/" className="back">← Lihat website</Link>
+          <Link href="/" className="back">
+            ← Lihat website
+          </Link>
 
           <div className="brand">
             <span className="brand-mark">IJ</span>
@@ -285,7 +308,9 @@ export default function Admin() {
               onChange={e => setCategory(e.target.value)}
             >
               {categories.map(item => (
-                <option key={item}>{item}</option>
+                <option key={item} value={item}>
+                  {item}
+                </option>
               ))}
             </select>
 
@@ -350,6 +375,7 @@ export default function Admin() {
               <p className="eyebrow red">ARSIP</p>
               <h2>Daftar Berita Terbit</h2>
             </div>
+
             <b>{articles.length}</b>
           </div>
 
@@ -357,13 +383,14 @@ export default function Admin() {
             <div className="admin-item" key={article.id}>
               <div>
                 <b>{article.title}</b>
-                <small>
-                  {article.category} · Terbit
-                </small>
+                <small>{article.category} · Terbit</small>
               </div>
 
               <div className="item-actions">
-                <button onClick={() => edit(article)}>Edit</button>
+                <button onClick={() => edit(article)}>
+                  Edit
+                </button>
+
                 <button
                   className="delete"
                   onClick={() => remove(article.id)}
