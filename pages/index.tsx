@@ -1,8 +1,6 @@
 
-"use client";
-
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 const API_URL =
   "https://script.google.com/macros/s/AKfycbxdmv6R6WrZQTmseSOKQAdAAWCfqrxoGq49QOayiTbFI9dR9ChGYwtNfxFNRmReLl81xw/exec";
@@ -21,464 +19,311 @@ type Article = {
   published_at: string | null;
 };
 
-const categories = [
-  "Jepara", "Kudus", "Pati", "Demak", "Nasional",
-  "Jawa Tengah", "Peristiwa", "Ekonomi", "Pendidikan",
-  "Olahraga", "UMKM", "Rembang"
-];
-
-const slugify = (value: string) =>
-  value.toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-
-async function apiPost(data: Record<string, unknown>) {
-  const response = await fetch(API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "text/plain;charset=utf-8"
-    },
-    body: JSON.stringify(data)
-  });
-
-  return response.json();
-}
-
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      const result = String(reader.result);
-      resolve(result.split(",")[1]);
-    };
-
-    reader.onerror = () => reject(new Error("Gagal membaca foto"));
-
-    reader.readAsDataURL(file);
-  });
-}
-
-export default function Admin() {
-  const [token, setToken] = useState("");
-  const [ready, setReady] = useState(false);
+export default function Home() {
   const [articles, setArticles] = useState<Article[]>([]);
-
-  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState(false);
-
-  const [editing, setEditing] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("Jepara");
-  const [content, setContent] = useState("");
-  const [image, setImage] = useState("");
-  const [preview, setPreview] = useState("");
-  const [author, setAuthor] = useState("Admin Info Jawara");
-  const [status, setStatus] = useState("draft");
 
   useEffect(() => {
-    const saved = localStorage.getItem("jawara_admin_token");
-    if (saved) setToken(saved);
-    setReady(true);
+    async function loadNews() {
+      try {
+        const response = await fetch(API_URL, {
+          cache: "no-store",
+        });
+
+        const result = await response.json();
+
+        if (!result.success) {
+          throw new Error("Gagal mengambil berita");
+        }
+
+        const published = (result.articles || []).filter(
+          (article: Article) => article.status === "published"
+        );
+
+        setArticles(published);
+      } catch {
+        setError("Berita belum dapat dimuat. Silakan coba kembali.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadNews();
   }, []);
 
-  async function load() {
-    try {
-      const response = await fetch(API_URL, {
-        cache: "no-store"
-      });
+  function formatDate(date: string | null) {
+    if (!date) return "";
+    const parsed = new Date(date);
 
-      const result = await response.json();
+    if (Number.isNaN(parsed.getTime())) return "";
 
-      if (!result.success) {
-        throw new Error(result.message || "Gagal mengambil berita");
-      }
-
-      setArticles(result.articles || []);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Gagal memuat berita"
-      );
-    }
-  }
-
-  useEffect(() => {
-    if (token) load();
-  }, [token]);
-
-  async function login(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-
-    try {
-      const result = await apiPost({
-        action: "login",
-        password
-      });
-
-      if (!result.success) {
-        throw new Error(result.message || "Login gagal");
-      }
-
-      localStorage.setItem("jawara_admin_token", result.token);
-      setToken(result.token);
-      setPassword("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Login gagal");
-    }
-
-    setBusy(false);
-  }
-
-  function reset() {
-    setEditing(null);
-    setTitle("");
-    setCategory("Jepara");
-    setContent("");
-    setImage("");
-    setPreview("");
-    setAuthor("Admin Info Jawara");
-    setStatus("draft");
-  }
-
-  async function handleImageUpload(
-    e: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      setError("Pilih file gambar yang benar.");
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Ukuran foto maksimal 5 MB.");
-      return;
-    }
-
-    setUploading(true);
-    setError("");
-
-    try {
-      const base64 = await fileToBase64(file);
-
-      const result = await apiPost({
-        action: "uploadImage",
-        token,
-        fileName: file.name,
-        mimeType: file.type,
-        base64
-      });
-
-      if (!result.success) {
-        throw new Error(result.message || "Upload foto gagal");
-      }
-
-      const imageUrl = result.image_url || result.url;
-
-      if (!imageUrl) {
-        throw new Error("Server tidak mengembalikan URL foto.");
-      }
-
-      setImage(imageUrl);
-      setPreview(imageUrl);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Gagal mengunggah foto"
-      );
-    }
-
-    setUploading(false);
-  }
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-
-    try {
-      const article = {
-        title,
-        slug: slugify(title),
-        category,
-        content,
-        image_url: image,
-        author,
-        status
-      };
-
-      const result = await apiPost({
-        action: editing ? "update" : "create",
-        token,
-        id: editing,
-        article
-      });
-
-      if (!result.success) {
-        throw new Error(result.message || "Gagal menyimpan berita");
-      }
-
-      reset();
-      await load();
-      alert("Berita berhasil disimpan");
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Gagal menyimpan berita"
-      );
-    }
-
-    setBusy(false);
-  }
-
-  function edit(article: Article) {
-    setEditing(article.id);
-    setTitle(article.title || "");
-    setCategory(article.category || "Jepara");
-    setContent(article.content || "");
-    setImage(article.image_url || "");
-    setPreview(article.image_url || "");
-    setAuthor(article.author || "Admin Info Jawara");
-    setStatus(article.status || "draft");
-
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  async function remove(id: string) {
-    if (!confirm("Yakin ingin menghapus berita ini?")) return;
-
-    setBusy(true);
-    setError("");
-
-    try {
-      const result = await apiPost({
-        action: "delete",
-        token,
-        id
-      });
-
-      if (!result.success) {
-        throw new Error(result.message || "Gagal menghapus berita");
-      }
-
-      await load();
-      alert("Berita berhasil dihapus");
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Gagal menghapus berita"
-      );
-    }
-
-    setBusy(false);
-  }
-
-  function logout() {
-    localStorage.removeItem("jawara_admin_token");
-    setToken("");
-    setArticles([]);
-    reset();
-  }
-
-  if (!ready) {
-    return <main className="admin-wrap">Memuat...</main>;
-  }
-
-  if (!token) {
-    return (
-      <main className="admin-wrap">
-        <form className="admin-card login" onSubmit={login}>
-          <Link href="/" className="back">
-            ← Lihat website
-          </Link>
-
-          <div className="brand">
-            <img src={LOGO} alt="Logo Info Jawara" className="brand-logo" />
-            <span>
-              INFO <b>JAWARA</b>
-              <small>ADMINISTRATOR</small>
-            </span>
-          </div>
-
-          <h1>Masuk Dashboard</h1>
-          <p>Masukkan password admin Info Jawara.</p>
-
-          <label>Password admin</label>
-          <input
-            type="password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            required
-          />
-
-          {error && <p className="error">{error}</p>}
-
-          <button className="primary full" disabled={busy}>
-            {busy ? "Memproses..." : "Masuk"}
-          </button>
-        </form>
-      </main>
-    );
+    return parsed.toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
   }
 
   return (
-    <main className="dashboard">
-      <header className="dash-head">
-        <Link href="/" className="brand">
-          <img src={LOGO} alt="Logo Info Jawara" className="brand-logo" />
-          <span>
-            INFO <b>JAWARA</b>
-            <small>DASHBOARD REDAKSI</small>
-          </span>
-        </Link>
+    <main style={styles.page}>
+      <header style={styles.header}>
+        <div style={styles.headerInner}>
+          <Link href="/" style={styles.brand}>
+            <img src={LOGO} alt="Info Jawara" style={styles.logo} />
+            <span>
+              <strong>INFO JAWARA</strong>
+              <small style={styles.tagline}>
+                KABAR JAWA TENGAH UTARA
+              </small>
+            </span>
+          </Link>
 
-        <button className="outline" onClick={logout}>
-          Keluar
-        </button>
+          <Link href="/admin" style={styles.adminLink}>
+            Admin
+          </Link>
+        </div>
       </header>
 
-      <div className="dash-grid">
-        <section className="editor">
-          <div className="section-head">
-            <div>
-              <p className="eyebrow red">RUANG REDAKSI</p>
-              <h1>{editing ? "Edit Berita" : "Tulis Berita"}</h1>
-            </div>
+      <section style={styles.hero}>
+        <p style={styles.heroLabel}>MEDIA INFORMASI DAN BERITA</p>
+        <h1>Kabar Terkini Jawa Tengah Utara</h1>
+        <p>
+          Menyajikan informasi daerah, peristiwa, ekonomi,
+          pendidikan, dan kabar masyarakat.
+        </p>
+      </section>
+
+      <section style={styles.container}>
+        <div style={styles.sectionTitle}>
+          <div>
+            <span style={styles.redLine}></span>
+            <h2>Berita Terbaru</h2>
           </div>
+          <span style={styles.count}>
+            {articles.length} Berita
+          </span>
+        </div>
 
-          <form onSubmit={save}>
-            <label>Judul berita</label>
-            <input
-              value={title}
-              onChange={e => setTitle(e.target.value)}
-              required
-              placeholder="Masukkan judul berita"
-            />
+        {loading && <p>Memuat berita...</p>}
 
-            <label>Kategori</label>
-            <select
-              value={category}
-              onChange={e => setCategory(e.target.value)}
+        {error && <p style={styles.error}>{error}</p>}
+
+        {!loading && !error && articles.length === 0 && (
+          <p>Belum ada berita yang diterbitkan.</p>
+        )}
+
+        <div style={styles.grid}>
+          {articles.map((article) => (
+            <Link
+              href={`/berita/${article.slug}`}
+              key={article.id}
+              style={styles.card}
             >
-              {categories.map(item => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </select>
-
-            <label>Isi berita</label>
-            <textarea
-              rows={12}
-              value={content}
-              onChange={e => setContent(e.target.value)}
-              required
-              placeholder="Tulis isi berita di sini"
-            />
-
-            <label>Foto berita</label>
-            <label className="upload-area">
-              {uploading ? "Sedang mengunggah foto..." : "Pilih foto dari perangkat"}
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                disabled={uploading || busy}
-                style={{ display: "none" }}
-              />
-            </label>
-
-            {preview && (
-              <img
-                src={preview}
-                alt="Pratinjau foto berita"
-                className="image-preview"
-              />
-            )}
-
-            {image && (
-              <p className="muted">Foto sudah dipilih untuk berita ini.</p>
-            )}
-
-            <label>Nama penulis</label>
-            <input
-              value={author}
-              onChange={e => setAuthor(e.target.value)}
-            />
-
-            <label>Status publikasi</label>
-            <select
-              value={status}
-              onChange={e => setStatus(e.target.value)}
-            >
-              <option value="draft">Simpan sebagai draft</option>
-              <option value="published">Terbitkan sekarang</option>
-            </select>
-
-            {error && <p className="error">{error}</p>}
-
-            <div className="actions">
-              <button
-                className="primary"
-                disabled={busy || uploading}
-              >
-                {busy
-                  ? "Menyimpan..."
-                  : editing
-                    ? "Simpan Perubahan"
-                    : "Simpan Berita"}
-              </button>
-
-              {editing && (
-                <button
-                  type="button"
-                  className="outline"
-                  onClick={reset}
-                >
-                  Batal edit
-                </button>
+              {article.image_url ? (
+                <img
+                  src={article.image_url}
+                  alt={article.title}
+                  style={styles.photo}
+                />
+              ) : (
+                <div style={styles.noPhoto}>INFO JAWARA</div>
               )}
-            </div>
-          </form>
-        </section>
 
-        <aside className="article-list">
-          <div className="section-head">
-            <div>
-              <p className="eyebrow red">ARSIP</p>
-              <h2>Daftar Berita Terbit</h2>
-            </div>
-            <b>{articles.length}</b>
-          </div>
+              <div style={styles.cardBody}>
+                <span style={styles.category}>
+                  {article.category}
+                </span>
 
-          {articles.map(article => (
-            <div className="admin-item" key={article.id}>
-              <div>
-                <b>{article.title}</b>
-                <small>{article.category} · Terbit</small>
+                <h3 style={styles.title}>
+                  {article.title}
+                </h3>
+
+                <p style={styles.excerpt}>
+                  {article.content?.slice(0, 135)}
+                  {article.content?.length > 135 ? "..." : ""}
+                </p>
+
+                <div style={styles.meta}>
+                  <span>{article.author}</span>
+                  <span>{formatDate(article.published_at)}</span>
+                </div>
+
+                <span style={styles.readMore}>
+                  Baca selengkapnya →
+                </span>
               </div>
-
-              <div className="item-actions">
-                <button onClick={() => edit(article)}>Edit</button>
-                <button
-                  className="delete"
-                  onClick={() => remove(article.id)}
-                >
-                  Hapus
-                </button>
-              </div>
-            </div>
+            </Link>
           ))}
+        </div>
+      </section>
 
-          {!articles.length && (
-            <p className="muted">Belum ada berita terbit.</p>
-          )}
-        </aside>
-      </div>
+      <footer style={styles.footer}>
+        <img src={LOGO} alt="Info Jawara" style={styles.footerLogo} />
+        <p>© {new Date().getFullYear()} INFO JAWARA</p>
+        <p>Media Informasi Jawa Tengah Utara</p>
+      </footer>
     </main>
   );
 }
+
+const styles: { [key: string]: React.CSSProperties } = {
+  page: {
+    minHeight: "100vh",
+    background: "#f5f6f8",
+    color: "#202124",
+    fontFamily: "Arial, sans-serif",
+  },
+  header: {
+    background: "#ffffff",
+    borderBottom: "3px solid #c82026",
+    position: "sticky",
+    top: 0,
+    zIndex: 10,
+  },
+  headerInner: {
+    maxWidth: 1100,
+    margin: "auto",
+    padding: "12px 20px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  brand: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    color: "#202124",
+    textDecoration: "none",
+  },
+  logo: {
+    width: 52,
+    height: 52,
+    objectFit: "contain",
+  },
+  tagline: {
+    display: "block",
+    fontSize: 10,
+    color: "#777",
+    marginTop: 4,
+  },
+  adminLink: {
+    color: "#c82026",
+    textDecoration: "none",
+    fontWeight: "bold",
+    fontSize: 13,
+  },
+  hero: {
+    background: "#202b3b",
+    color: "#fff",
+    textAlign: "center",
+    padding: "55px 20px",
+  },
+  heroLabel: {
+    color: "#ffb6b6",
+    fontSize: 12,
+    fontWeight: "bold",
+    letterSpacing: 2,
+  },
+  container: {
+    maxWidth: 1100,
+    margin: "35px auto",
+    padding: "0 20px",
+  },
+  sectionTitle: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 22,
+  },
+  redLine: {
+    display: "inline-block",
+    width: 5,
+    height: 23,
+    background: "#c82026",
+    marginRight: 10,
+    verticalAlign: "middle",
+  },
+  count: {
+    color: "#777",
+    fontSize: 13,
+  },
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
+    gap: 20,
+  },
+  card: {
+    display: "block",
+    background: "#fff",
+    color: "#202124",
+    textDecoration: "none",
+    borderRadius: 9,
+    overflow: "hidden",
+    boxShadow: "0 2px 10px rgba(0,0,0,0.07)",
+  },
+  photo: {
+    width: "100%",
+    height: 190,
+    objectFit: "cover",
+    display: "block",
+  },
+  noPhoto: {
+    height: 190,
+    display: "grid",
+    placeItems: "center",
+    background: "#e5e7eb",
+    color: "#777",
+    fontWeight: "bold",
+  },
+  cardBody: {
+    padding: 16,
+  },
+  category: {
+    display: "inline-block",
+    color: "#c82026",
+    fontSize: 11,
+    fontWeight: "bold",
+    textTransform: "uppercase",
+  },
+  title: {
+    fontSize: 18,
+    lineHeight: 1.4,
+    margin: "9px 0",
+  },
+  excerpt: {
+    color: "#666",
+    fontSize: 13,
+    lineHeight: 1.6,
+  },
+  meta: {
+    display: "flex",
+    justifyContent: "space-between",
+    gap: 8,
+    color: "#888",
+    fontSize: 11,
+    marginTop: 15,
+  },
+  readMore: {
+    display: "block",
+    color: "#c82026",
+    fontWeight: "bold",
+    fontSize: 12,
+    marginTop: 14,
+  },
+  error: {
+    color: "#c82026",
+  },
+  footer: {
+    background: "#202b3b",
+    color: "#fff",
+    textAlign: "center",
+    padding: 30,
+    fontSize: 12,
+  },
+  footerLogo: {
+    width: 65,
+    height: 65,
+    objectFit: "contain",
+  },
+};
